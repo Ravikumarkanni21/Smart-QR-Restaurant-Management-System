@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Confirmation | {{ restaurant.name }}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <header class="top-header">
+        <a href="{% if restaurant.slug == 'default' %}/menu?table={{ order.table_number }}{% else %}/r/{{ restaurant.slug }}/menu?table={{ order.table_number }}{% endif %}" class="brand">
+            <div class="brand-icon">{{ restaurant.name[0]|upper if restaurant.name else 'F' }}</div>
+            <div>
+                <h1>{{ restaurant.name }}</h1>
+                <p>{{ restaurant.tagline }}</p>
+            </div>
+        </a>
+        <div class="header-actions">
+            <span class="open-label">✓ ORDER CONFIRMED</span>
+        </div>
+    </header>
+
+    <main class="page-shell narrow">
+
+        <section class="hero hero-compact">
+            <div class="hero-content">
+                <span class="eyebrow">THANK YOU FOR DINING WITH US</span>
+                <h2>Order Confirmed!</h2>
+                <p>Your order has been sent straight to our kitchen.</p>
+                <div class="hero-pills">
+                    <div class="table-pill">
+                        <span>🧾</span> Order <strong>#{{ order.id }}</strong>
+                    </div>
+                    <div class="table-pill">
+                        <span>⌂</span> Table <strong>{{ order.table_number }}</strong>
+                    </div>
+                    <div class="table-pill">
+                        <span>💳</span> <strong>{{ order.payment_status }}</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-decoration">🍽️</div>
+        </section>
+
+        <section class="panel">
+            <div class="receipt-meta-grid">
+                <div class="receipt-meta-item">
+                    <span>Order ID</span>
+                    <strong>#{{ order.id }}</strong>
+                </div>
+                <div class="receipt-meta-item">
+                    <span>Table Number</span>
+                    <strong>Table {{ order.table_number }}</strong>
+                </div>
+                <div class="receipt-meta-item">
+                    <span>Order Status</span>
+                    <strong>
+                        <span class="badge badge-{{ order.status|lower }}">
+                            {{ order.status }}
+                        </span>
+                    </strong>
+                </div>
+                <div class="receipt-meta-item">
+                    <span>Payment</span>
+                    <strong>
+                        <span class="badge badge-{{ order.payment_status|lower }}">
+                            {{ order.payment_status }}
+                        </span>
+                        · {{ order.payment_method }}
+                    </strong>
+                </div>
+                <div class="receipt-meta-item">
+                    <span>Placed On</span>
+                    <strong>{{ order.created_at }}</strong>
+                </div>
+                {% if order.payment_reference %}
+                <div class="receipt-meta-item">
+                    <span>Transaction Ref</span>
+                    <strong>{{ order.payment_reference }}</strong>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="no-print" style="margin-bottom: 24px;">
+                <a href="/track-order/{{ order.id }}" class="btn btn-primary" style="width: 100%; padding: 13px 18px; font-size: 14px;">
+                    📍 Track Your Order Live →
+                </a>
+            </div>
+
+            <div class="panel-header">
+                <h3>Order Summary</h3>
+                <span class="menu-count">{{ items|length }} ITEM{% if items|length != 1 %}S{% endif %}</span>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data-table" style="min-width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Qty</th>
+                            <th style="text-align: right;">Price</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td><strong>{{ item.item_name }}</strong></td>
+                            <td>{{ item.quantity }}</td>
+                            <td style="text-align: right;">₹{{ "%.2f"|format(item.price * item.quantity) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="bill-summary">
+                <div class="bill-row">
+                    <span>Subtotal</span>
+                    <span>₹{{ "%.2f"|format(subtotal) }}</span>
+                </div>
+
+                <div class="bill-row">
+                    <span>GST ({{ gst_rate }}%)</span>
+                    <span>₹{{ "%.2f"|format(gst_amount) }}</span>
+                </div>
+
+                <div class="bill-row grand-total">
+                    <span>Total Payable</span>
+                    <span>₹{{ "%.2f"|format(grand_total) }}</span>
+                </div>
+            </div>
+
+            <div class="actions-row no-print">
+                <button class="btn btn-primary" onclick="window.print()">
+                    🖨️ Print Bill
+                </button>
+                <button class="btn btn-dark" onclick="location.href='{% if restaurant.slug == 'default' %}/menu?table={{ order.table_number }}{% else %}/r/{{ restaurant.slug }}/menu?table={{ order.table_number }}{% endif %}'">
+                    ← Back to Menu
+                </button>
+            </div>
+        </section>
+
+        <footer>
+            <p>Made with ♥ at {{ restaurant.name }} Restaurant</p>
+            <span>FRESH FOOD · GREAT TASTE</span>
+        </footer>
+
+    </main>
+
+</body>
+</html>

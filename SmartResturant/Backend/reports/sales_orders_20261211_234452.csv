@@ -1,0 +1,23 @@
+Order ID,Table Number,Status,Created At,Items Ordered,Order Total (INR)
+1,4,Completed,2026-12-03 06:23:39,Butter Iddli x 2 (Rs.60.00); Masala Dosa x 1 (Rs.80.00); Veg Burger x 2 (Rs.120.00); Paneer Pizza x 1 (Rs.200.00),640.00
+2,6,Completed,2026-12-04 10:31:43,Masala Dosa x 2 (Rs.80.00); Veg Burger x 2 (Rs.120.00),400.00
+3,5,Completed,2026-12-04 10:56:38,Paneer Pizza x 2 (Rs.200.00),400.00
+4,2,Completed,2026-12-04 11:27:47,Veg Burger x 2 (Rs.120.00); Masala Dosa x 1 (Rs.80.00); Paneer Pizza x 1 (Rs.200.00),520.00
+5,2,Completed,2026-12-04 11:50:20,Paneer Pizza x 2 (Rs.200.00),400.00
+6,2,Completed,2026-12-05 17:03:18,Veg Burger x 2 (Rs.120.00),240.00
+7,2,Completed,2026-12-05 17:07:25,Veg Burger x 2 (Rs.120.00),240.00
+8,6,Completed,2026-12-07 18:53:02,Paneer Pizza x 5 (Rs.200.00),1000.00
+9,6,Completed,2026-12-07 18:56:56,Veg Burger x 2 (Rs.120.00),240.00
+10,6,Completed,2026-12-07 19:42:37,Veg Burger x 2 (Rs.120.00),240.00
+11,6,Completed,2026-12-07 19:43:22,Veg Burger x 1 (Rs.120.00),120.00
+12,9,Completed,2026-12-07 19:58:08,Masala Dosa x 2 (Rs.80.00),160.00
+13,3,Completed,2026-12-07 20:32:42,Paneer Pizza x 2 (Rs.200.00),400.00
+14,1,Completed,2026-12-08 10:35:19,Paneer Pizza x 2 (Rs.200.00),400.00
+15,1,Completed,2026-12-08 10:35:43,Butter Iddli x 1 (Rs.60.00),60.00
+16,1,Completed,2026-12-11 17:57:46,Veg Burger x 2 (Rs.120.00); Masala Dosa x 1 (Rs.80.00),320.00
+17,1,Completed,2026-12-11 18:09:50,Veg Burger x 1 (Rs.120.00); Chicken Fired Rice x 1 (Rs.80.00),200.00
+18,1,Completed,2026-12-11 18:10:40,Veg Burger x 1 (Rs.120.00); Paneer Pizza x 1 (Rs.200.00),320.00
+
+Total Orders,18
+Total Revenue (INR),6300.00
+Exported At,2026-12-11 23:44:52

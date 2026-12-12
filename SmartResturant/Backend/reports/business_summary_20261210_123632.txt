@@ -1,0 +1,15 @@
+RESTAURANT BUSINESS REPORT
+==========================
+
+Total Orders: 15
+Total Revenue: Rs. 5460.00
+Average Order Value: Rs. 364.00
+
+BEST-SELLING FOOD ITEMS
+Veg Burger: 15 sold, Rs. 1800.00
+Paneer Pizza: 15 sold, Rs. 3000.00
+Masala Dosa: 6 sold, Rs. 480.00
+Butter Iddli: 3 sold, Rs. 180.00
+
+ORDER STATUS
+Completed: 15

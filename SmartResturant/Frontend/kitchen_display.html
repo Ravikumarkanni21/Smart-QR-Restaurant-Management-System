@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kitchen Display System | {{ restaurant.name or "Foodie's" }}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <header class="top-header">
+        <a href="/kitchen-display" class="brand">
+            <div class="brand-icon">{{ (restaurant.name or 'F')[0]|upper }}</div>
+            <div>
+                <h1>{{ restaurant.name or "Foodie's" }}</h1>
+                <p>{{ restaurant.tagline or "RESTAURANT & CAFE" }}</p>
+            </div>
+        </a>
+        <div class="header-actions">
+            <span id="connection" class="open-label">● Connecting...</span>
+            <button type="button" id="voiceToggleBtn" class="voice-pill active" onclick="toggleVoiceAlerts()">
+                🔊 Voice Alerts: ON
+            </button>
+            <button type="button" class="nav-pill" onclick="testVoiceAlert()">
+                Test Voice
+            </button>
+            {% if staff_role == 'admin' %}
+            <a href="/admin" class="nav-pill">Admin</a>
+            <a href="/analytics" class="nav-pill">📊 Analytics</a>
+            {% endif %}
+            <a href="/kitchen-display" class="nav-pill active">🍳 Kitchen Display</a>
+            <a href="/logout" class="nav-pill">Logout</a>
+        </div>
+    </header>
+
+    <main class="page-shell">
+
+        <section class="hero hero-compact">
+            <div class="hero-content">
+                <span class="eyebrow">LIVE PREP QUEUE</span>
+                <h2>Kitchen Display System</h2>
+                <p>Track incoming tickets, see payment status, and receive automatic voice alerts for new orders.</p>
+            </div>
+            <div class="hero-decoration">👨‍🍳</div>
+        </section>
+
+        <section class="summary-grid">
+            <div class="stat-card">
+                <p class="stat-label">Pending Orders</p>
+                <p class="stat-value accent" id="pendingCount">0</p>
+            </div>
+
+            <div class="stat-card">
+                <p class="stat-label">Preparing Orders</p>
+                <p class="stat-value" id="preparingCount">0</p>
+            </div>
+
+            <div class="stat-card">
+                <p class="stat-label">Completed Orders</p>
+                <p class="stat-value green" id="completedCount">0</p>
+            </div>
+        </section>
+
+        <section class="kitchen-columns">
+
+            <div class="kitchen-column">
+                <div class="kitchen-column-head">
+                    <h2>🟠 Pending</h2>
+                    <span class="badge badge-pending">NEW</span>
+                </div>
+                <div id="pendingOrders"></div>
+            </div>
+
+            <div class="kitchen-column">
+                <div class="kitchen-column-head">
+                    <h2>🔥 Preparing</h2>
+                    <span class="badge badge-preparing">COOKING</span>
+                </div>
+                <div id="preparingOrders"></div>
+            </div>
+
+            <div class="kitchen-column">
+                <div class="kitchen-column-head">
+                    <h2>🟢 Completed</h2>
+                    <span class="badge badge-completed">READY</span>
+                </div>
+                <div id="completedOrders"></div>
+            </div>
+
+        </section>
+
+        <footer>
+            <p>Made with ♥ at {{ restaurant.name or "Foodie's" }} Restaurant</p>
+            <span>FRESH FOOD · GREAT TASTE</span>
+        </footer>
+
+    </main>
+
+<script>
+
+let voiceEnabled = localStorage.getItem("voiceAlertsEnabled") !== "false";
+let knownOrderIds = null;
+
+function syncVoiceButton() {
+    const btn = document.getElementById("voiceToggleBtn");
+    if (!btn) return;
+    btn.classList.toggle("active", voiceEnabled);
+    btn.innerText = voiceEnabled ? "🔊 Voice Alerts: ON" : "🔇 Voice Alerts: OFF";
+}
+
+function toggleVoiceAlerts() {
+    voiceEnabled = !voiceEnabled;
+    localStorage.setItem("voiceAlertsEnabled", String(voiceEnabled));
+    syncVoiceButton();
+    if (voiceEnabled) {
+        speakAlert("Voice alerts enabled for kitchen display.");
+    }
+}
+
+function testVoiceAlert() {
+    playChime();
+    speakAlert("Voice alert test. Kitchen display is ready for new orders.");
+}
+
+function playChime() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [587.33, 880].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+            gain.gain.setValueAtTime(0.12, now + idx * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.25);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.12);
+            osc.stop(now + idx * 0.12 + 0.26);
+        });
+    } catch (e) {}
+}
+
+function speakAlert(text) {
+    if (!voiceEnabled || !("speechSynthesis" in window)) return;
+    try {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate = 1.0;
+        utter.pitch = 1.0;
+        window.speechSynthesis.speak(utter);
+    } catch (e) {}
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+
+
+async function loadKitchenOrders() {
+
+    const connectionEl = document.getElementById("connection");
+
+    try {
+
+        const response = await fetch("/api/admin/orders");
+
+        if (!response.ok) {
+            throw new Error("Unable to load orders");
+        }
+
+        const orders = await response.json();
+
+        const activeOrders = orders.filter(o => o.status !== "Cancelled");
+
+        // Announce new orders via Voice Alert
+        const currentIds = new Set(activeOrders.map(o => o.id));
+        if (knownOrderIds !== null) {
+            const newOrders = activeOrders.filter(
+                o => !knownOrderIds.has(o.id) && o.status === "Pending"
+            );
+            if (newOrders.length > 0) {
+                playChime();
+                newOrders.forEach(o => {
+                    speakAlert(
+                        `New order number ${o.id} received for table ${o.table_number}. Payment ${o.payment_status || "Unpaid"}.`
+                    );
+                });
+            }
+        }
+        knownOrderIds = currentIds;
+
+        const pending = activeOrders.filter(order => order.status === "Pending");
+        const preparing = activeOrders.filter(order => order.status === "Preparing");
+        const completed = activeOrders.filter(order => order.status === "Completed");
+
+        document.getElementById("pendingCount").innerText = pending.length;
+        document.getElementById("preparingCount").innerText = preparing.length;
+        document.getElementById("completedCount").innerText = completed.length;
+
+        renderOrders("pendingOrders", pending, "Pending");
+        renderOrders("preparingOrders", preparing, "Preparing");
+        renderOrders("completedOrders", completed, "Completed");
+
+        connectionEl.innerText = "● Connected";
+        connectionEl.classList.remove("error");
+
+    } catch (error) {
+
+        connectionEl.innerText = "● Connection error";
+        connectionEl.classList.add("error");
+
+        console.error(error);
+
+    }
+
+}
+
+
+function renderOrders(containerId, orders, status) {
+
+    const container = document.getElementById(containerId);
+
+    if (orders.length === 0) {
+        container.innerHTML = '<p class="empty-state">No orders here.</p>';
+        return;
+    }
+
+    container.innerHTML = orders.map(order => {
+
+        const items = order.items.map(item =>
+            `<li>${escapeHTML(item.name)} × ${item.quantity}</li>`
+        ).join("");
+
+        const payStatus = order.payment_status || "Unpaid";
+        const payClass = payStatus.toLowerCase();
+
+        let button = "";
+
+        if (status === "Pending") {
+            button = `
+                <button onclick="changeStatus(${order.id}, 'Preparing')">
+                    Start Preparing
+                </button>
+            `;
+        }
+
+        if (status === "Preparing") {
+            button = `
+                <button onclick="changeStatus(${order.id}, 'Completed')">
+                    Mark as Completed
+                </button>
+            `;
+        }
+
+        return `
+            <div class="order-ticket ${status.toLowerCase()}">
+
+                <div class="order-ticket-top">
+                    <h3>Order #${order.id}</h3>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <span class="badge badge-${payClass}">${escapeHTML(payStatus)}</span>
+                        <span class="badge badge-${status.toLowerCase()}">Table ${order.table_number}</span>
+                    </div>
+                </div>
+
+                <ul>${items}</ul>
+
+                <div class="order-ticket-footer">
+                    <span style="color:var(--muted); font-size:12px;">${escapeHTML(order.payment_method || "Cash")}</span>
+                    <strong>₹${Number(order.total_amount).toFixed(2)}</strong>
+                </div>
+
+                ${button}
+
+            </div>
+        `;
+
+    }).join("");
+
+}
+
+
+async function changeStatus(orderId, status) {
+
+    try {
+
+        const response = await fetch(
+            `/api/admin/orders/${orderId}/status`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({status: status})
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Update failed");
+        }
+
+        await loadKitchenOrders();
+
+    } catch (error) {
+
+        alert(error.message);
+
+    }
+
+}
+
+
+syncVoiceButton();
+loadKitchenOrders();
+setInterval(loadKitchenOrders, 5000);
+
+</script>
+
+</body>
+</html>

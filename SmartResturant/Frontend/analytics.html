@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Analytics | Foodie's Restaurant</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+    <header class="top-header">
+        <a href="/analytics" class="brand">
+            <div class="brand-icon">F</div>
+            <div>
+                <h1>Foodie's</h1>
+                <p>RESTAURANT &amp; CAFE</p>
+            </div>
+        </a>
+        <div class="header-actions">
+            <a href="/admin" class="nav-pill">← Admin Dashboard</a>
+            <a href="/kitchen" class="nav-pill">🍳 Kitchen</a>
+            <a href="/analytics" class="nav-pill active">📊 Analytics</a>
+            <a href="/logout" class="nav-pill">Logout</a>
+        </div>
+    </header>
+
+    <main class="page-shell">
+
+        <section class="hero hero-compact">
+            <div class="hero-content">
+                <span class="eyebrow">BUSINESS INSIGHTS</span>
+                <h2>Restaurant Analytics</h2>
+                <p>Track daily revenue, order pipeline status, and your best-selling menu items.</p>
+            </div>
+            <div class="hero-decoration">📈</div>
+        </section>
+
+        <section class="summary-grid-5">
+            <div class="stat-card">
+                <p class="stat-label">Total Revenue</p>
+                <p class="stat-value accent" id="revenue">₹0</p>
+            </div>
+
+            <div class="stat-card">
+                <p class="stat-label">Total Orders</p>
+                <p class="stat-value" id="totalOrders">0</p>
+            </div>
+
+            <div class="stat-card">
+                <p class="stat-label">Pending</p>
+                <p class="stat-value" id="pending">0</p>
+            </div>
+
+            <div class="stat-card">
+                <p class="stat-label">Preparing</p>
+                <p class="stat-value" id="preparing">0</p>
+            </div>
+
+            <div class="stat-card">
+                <p class="stat-label">Completed</p>
+                <p class="stat-value green" id="completed">0</p>
+            </div>
+        </section>
+
+        <section class="charts-grid">
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <span class="eyebrow">REVENUE TREND</span>
+                        <h3>Daily Revenue – Last 7 Days</h3>
+                    </div>
+                </div>
+                <div class="chart-area">
+                    <canvas id="salesChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <span class="eyebrow">TOP DISHES</span>
+                        <h3>Best-Selling Food Items</h3>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="data-table" style="min-width: 100%;">
+                        <thead>
+                            <tr>
+                                <th>Food Item</th>
+                                <th>Sold</th>
+                                <th style="text-align: right;">Revenue</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="popularItems">
+                            <tr>
+                                <td colspan="3">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+        <p class="analytics-meta" id="lastUpdated">Loading analytics...</p>
+
+        <footer>
+            <p>Made with ♥ at Foodie's Restaurant</p>
+            <span>FRESH FOOD · GREAT TASTE</span>
+        </footer>
+
+    </main>
+
+<script>
+let salesChart = null;
+
+async function loadAnalytics() {
+    try {
+        const response = await fetch("/api/analytics/summary");
+
+        if (!response.ok) {
+            throw new Error("Analytics API returned " + response.status);
+        }
+
+        const data = await response.json();
+        const s = data.summary;
+
+        document.getElementById("revenue").textContent =
+            "₹" + Number(s.total_revenue || 0).toFixed(2);
+
+        document.getElementById("totalOrders").textContent =
+            s.total_orders || 0;
+
+        document.getElementById("pending").textContent =
+            s.pending || 0;
+
+        document.getElementById("preparing").textContent =
+            s.preparing || 0;
+
+        document.getElementById("completed").textContent =
+            s.completed || 0;
+
+        // Popular food items
+        const tbody = document.getElementById("popularItems");
+
+        if (data.popular_items.length === 0) {
+            tbody.innerHTML =
+                '<tr><td colspan="3">No sales data yet</td></tr>';
+        } else {
+            tbody.innerHTML = data.popular_items.map(item => `
+                <tr>
+                    <td><strong>${escapeHTML(item.item_name)}</strong></td>
+                    <td>${item.total_quantity}</td>
+                    <td style="text-align: right;">₹${Number(item.item_revenue).toFixed(2)}</td>
+                </tr>
+            `).join("");
+        }
+
+        // Daily revenue chart
+        const labels = data.daily_sales.map(item => item.order_date);
+        const values = data.daily_sales.map(
+            item => Number(item.daily_revenue)
+        );
+
+        if (typeof Chart === "undefined") {
+            document.getElementById("lastUpdated").textContent =
+                "Chart library could not load. Check your internet connection.";
+        } else {
+            if (salesChart) {
+                salesChart.destroy();
+            }
+
+            salesChart = new Chart(
+                document.getElementById("salesChart"),
+                {
+                    type: "bar",
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: "Revenue (₹)",
+                            data: values,
+                            backgroundColor: "#d85b32",
+                            hoverBackgroundColor: "#b84424",
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                labels: {
+                                    font: {
+                                        family: "'DM Sans', sans-serif",
+                                        weight: "700"
+                                    },
+                                    color: "#28251f"
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    color: "#858078",
+                                    font: {
+                                        family: "'DM Sans', sans-serif"
+                                    }
+                                }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                grid: {
+                                    color: "#eee9e1"
+                                },
+                                ticks: {
+                                    color: "#858078",
+                                    font: {
+                                        family: "'DM Sans', sans-serif"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            );
+        }
+
+        document.getElementById("lastUpdated").textContent =
+            "Last updated: " + new Date().toLocaleTimeString();
+
+    } catch (error) {
+        console.error("Analytics error:", error);
+        document.getElementById("lastUpdated").textContent =
+            "Unable to load analytics. Check Flask terminal and API.";
+    }
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+loadAnalytics();
+setInterval(loadAnalytics, 30000);
+</script>
+
+</body>
+</html>

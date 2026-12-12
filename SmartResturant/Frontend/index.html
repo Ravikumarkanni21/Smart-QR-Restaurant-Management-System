@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ restaurant.name }} | Order Online</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body
+    data-table="{{ table }}"
+    data-restaurant="{{ restaurant.slug }}"
+    data-gst-rate="{{ restaurant.gst_rate }}"
+    data-upi-id="{{ restaurant.upi_id }}"
+    data-qr-pin="{{ qr_pin }}"
+    data-pin-verified="{{ 'true' if pin_verified else 'false' }}"
+    class="has-cart-bar">
+
+    <header class="top-header">
+        <div class="brand">
+            <div class="brand-icon">{{ restaurant.name[0]|upper if restaurant.name else 'F' }}</div>
+            <div>
+                <h1>{{ restaurant.name }}</h1>
+                <p>{{ restaurant.tagline }}</p>
+            </div>
+        </div>
+        <span class="open-label">● OPEN NOW</span>
+    </header>
+
+    <main>
+
+        <section class="hero">
+            <div class="hero-content">
+                <span class="eyebrow">GOOD FOOD. GOOD MOOD.</span>
+                <h2>Delicious food,<br>made with love.</h2>
+                <p>Freshly prepared. Served with happiness.</p>
+                <div class="hero-pills">
+                    <div class="table-pill">
+                        <span>⌂</span> Your Table: <strong>{{ table }}</strong>
+                    </div>
+                    {% if pin_verified %}
+                    <div class="table-pill">
+                        <span>✓</span> <strong>QR Verified</strong>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="hero-decoration">🍽️</div>
+        </section>
+
+        <section class="waiter-bar">
+            <div class="waiter-bar-info">
+                <span class="eyebrow">TABLE ASSISTANCE</span>
+                <strong>Need anything at Table {{ table }}?</strong>
+                <p>Tap below and our staff will come right over to assist you.</p>
+            </div>
+            <div class="waiter-bar-actions">
+                <button class="btn btn-primary" onclick="callWaiter()">
+                    🔔 Call Waiter
+                </button>
+                <span id="waiterMessage"></span>
+            </div>
+        </section>
+
+        <!-- Restaurant Guest Wi-Fi Information -->
+        <section class="wifi-card">
+            <div class="wifi-icon">📶</div>
+
+            <div class="wifi-details">
+                <h3>Free Restaurant Wi-Fi</h3>
+                <p>Stay connected while you enjoy your food!</p>
+
+                <p>
+                    <strong>Network:</strong>
+                    <span id="wifiName">{{ restaurant.wifi_name }}</span>
+                </p>
+
+                <p>
+                    <strong>Password:</strong>
+                    <span id="wifiPassword">{{ restaurant.wifi_password }}</span>
+                </p>
+            </div>
+
+            <button onclick="copyWifiPassword()">
+                Copy Password
+            </button>
+
+            <p id="wifiMessage"></p>
+        </section>
+
+        <section class="welcome-row">
+            <div>
+                <span class="eyebrow">EXPLORE OUR FOOD</span>
+                <h2>Our Menu</h2>
+                <p>Choose your favourites and enjoy!</p>
+            </div>
+            <span class="menu-count">{{ menu_items|length }} ITEM{% if menu_items|length != 1 %}S{% endif %}</span>
+        </section>
+
+        <section class="category-row">
+            <button type="button" class="category active" onclick="filterCategory('all', this)">All Items</button>
+            {% for cat in categories %}
+            <button type="button" class="category" data-cat="{{ cat }}" onclick="filterCategory(this.dataset.cat, this)">{{ cat }}</button>
+            {% endfor %}
+        </section>
+
+        <section class="menu">
+            {% for item in menu_items %}
+            <article class="item"
+                data-item-id="{{ loop.index }}"
+                data-item-name="{{ item.name }}"
+                data-price="{{ item.price }}"
+                data-category="{{ item.category }}">
+                <div class="food-image">
+                    <img
+                        src="{{ item.image_url }}"
+                        alt="{{ item.name }}"
+                        loading="lazy">
+                    <span class="food-tag">{{ item.tag }}</span>
+                </div>
+
+                <div class="item-content">
+                    <div class="food-title">
+                        <h3>{{ item.name }}</h3>
+                        <span class="veg-mark"></span>
+                    </div>
+                    <p class="description">{{ item.description }}</p>
+                    <p id="stock-{{ loop.index }}" class="stock-info">
+                        {% if item.stock_quantity > 0 %}
+                            {{ item.stock_quantity }} available
+                        {% else %}
+                            Out of Stock
+                        {% endif %}
+                    </p>
+                    <div class="item-bottom">
+                        <h4>₹{{ "%.0f"|format(item.price) if item.price == item.price|int else "%.2f"|format(item.price) }}</h4>
+
+                        <button id="add-{{ loop.index }}" class="add-btn"
+                            onclick="changeItemQty(this, 1)">
+                            ADD <span>+</span>
+                        </button>
+
+                        <div id="controls-{{ loop.index }}" class="quantity-control">
+                            <button onclick="changeItemQty(this, -1)">−</button>
+                            <span id="qty-{{ loop.index }}">0</span>
+                            <button onclick="changeItemQty(this, 1)">+</button>
+                        </div>
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </section>
+
+        <footer>
+            <p>Made with ♥ at {{ restaurant.name }} Restaurant</p>
+            <span>FRESH FOOD · GREAT TASTE</span>
+        </footer>
+
+    </main>
+
+    <div class="cart-bar" id="cartBar">
+        <div class="cart-details">
+            <strong id="cartCount">0 items added</strong>
+            <p id="cartTotal">Total: ₹0</p>
+        </div>
+        <button onclick="openCartModal()">
+            View Cart <span>→</span>
+        </button>
+    </div>
+
+    <!-- CART & PAYMENT CHECKOUT MODAL -->
+    <div class="modal-backdrop" id="cartModal" onclick="if (event.target === this) closeCartModal()">
+        <div class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+            <div class="checkout-modal-head">
+                <div>
+                    <span class="eyebrow" style="color: #f5b18d;">REVIEW &amp; PAY</span>
+                    <h3 id="checkoutTitle">Your Order · Table {{ table }}</h3>
+                </div>
+                <button type="button" class="modal-close-btn" onclick="closeCartModal()" aria-label="Close cart">×</button>
+            </div>
+
+            <div class="checkout-modal-body">
+                <div id="modalCartItems"></div>
+
+                <div class="bill-summary" style="margin-top: 10px;">
+                    <div class="bill-row">
+                        <span>Subtotal</span>
+                        <span id="modalSubtotal">₹0.00</span>
+                    </div>
+                    <div class="bill-row">
+                        <span>GST ({{ restaurant.gst_rate }}%)</span>
+                        <span id="modalGst">₹0.00</span>
+                    </div>
+                    <div class="bill-row grand-total">
+                        <span>Grand Total</span>
+                        <span id="modalGrandTotal">₹0.00</span>
+                    </div>
+                </div>
+
+                <p class="checkout-section-title">1. Table Verification (Anti-Prank Check)</p>
+                <div class="pin-verify-box">
+                    <div>
+                        <strong style="font-size: 13px; display: block;">
+                            {% if pin_verified %}
+                                ✓ Table {{ table }} QR Verified
+                            {% else %}
+                                Enter 4-Digit Table PIN
+                            {% endif %}
+                        </strong>
+                        <span style="font-size: 11px; color: var(--muted);">
+                            {% if pin_verified %}
+                                Auto-filled from your table's QR code.
+                            {% else %}
+                                Shown on Table {{ table }} QR stand (prevents fake orders).
+                            {% endif %}
+                        </span>
+                    </div>
+                    <input
+                        type="text"
+                        id="checkoutTablePin"
+                        class="form-input"
+                        maxlength="4"
+                        inputmode="numeric"
+                        placeholder="PIN"
+                        value="{{ qr_pin }}"
+                    >
+                </div>
+
+                <p class="checkout-section-title">2. Choose Payment Method</p>
+                <div class="payment-methods-grid">
+                    <button type="button" class="payment-option selected" data-method="UPI" onclick="selectPaymentMethod('UPI', this)">
+                        <span class="pm-icon">📱</span>
+                        <strong>Pay via UPI</strong>
+                        <span>INSTANT PAID</span>
+                    </button>
+                    <button type="button" class="payment-option" data-method="Card" onclick="selectPaymentMethod('Card', this)">
+                        <span class="pm-icon">💳</span>
+                        <strong>Pay via Card</strong>
+                        <span>INSTANT PAID</span>
+                    </button>
+                    <button type="button" class="payment-option" data-method="Cash / Counter" onclick="selectPaymentMethod('Cash / Counter', this)">
+                        <span class="pm-icon">💵</span>
+                        <strong>Pay at Counter</strong>
+                        <span>PAY LATER</span>
+                    </button>
+                </div>
+
+                <div class="payment-extra-box" id="paymentExtraInfo"></div>
+
+                <p id="checkoutError" class="error-banner" style="display: none;"></p>
+
+                <div class="actions-row" style="margin-top: 18px;">
+                    <button type="button" class="btn btn-outline" onclick="closeCartModal()">
+                        + Add More Items
+                    </button>
+                    <button type="button" id="placeOrderBtn" class="btn btn-primary" onclick="placeOrder()">
+                        Pay &amp; Place Order →
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+
+</body>
+</html>

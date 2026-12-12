@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Your Order | Foodie's Restaurant</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <header class="top-header">
+        <a href="/menu" id="brandMenuLink" class="brand">
+            <div class="brand-icon">F</div>
+            <div>
+                <h1>Foodie's</h1>
+                <p>RESTAURANT &amp; CAFE</p>
+            </div>
+        </a>
+        <div class="header-actions">
+            <span class="open-label">● LIVE TRACKING</span>
+        </div>
+    </header>
+
+    <main class="page-shell narrow">
+
+        <section class="hero hero-compact">
+            <div class="hero-content">
+                <span class="eyebrow">LIVE KITCHEN STATUS</span>
+                <h2>Track Your Order</h2>
+                <p>Follow your meal preparation in real time.</p>
+                <div class="hero-pills">
+                    <div class="table-pill">
+                        <span>🧾</span> Order <strong>#<span id="orderId">...</span></strong>
+                    </div>
+                    <div class="table-pill">
+                        <span>⌂</span> Table <strong id="tableNumber">-</strong>
+                    </div>
+                    <div class="table-pill">
+                        <span>₹</span> Total <strong id="total">0.00</strong>
+                    </div>
+                    <div class="table-pill">
+                        <span>💳</span> <strong id="paymentBadge">-</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-decoration">⏱️</div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h3>Preparation Progress</h3>
+                <span class="menu-count">AUTO-REFRESH 5s</span>
+            </div>
+
+            <div class="timeline" id="timeline">
+
+                <div class="step" id="placed">
+                    <div class="circle">1</div>
+                    <div>
+                        <h3>Order Placed</h3>
+                        <p>Your order has been received by our restaurant</p>
+                    </div>
+                </div>
+
+                <div class="step" id="preparing">
+                    <div class="circle">2</div>
+                    <div>
+                        <h3>Preparing</h3>
+                        <p>Our chefs are freshly preparing your food</p>
+                    </div>
+                </div>
+
+                <div class="step" id="completed">
+                    <div class="circle">3</div>
+                    <div>
+                        <h3>Completed</h3>
+                        <p>Your order is ready to enjoy!</p>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="track-status-box" id="message">
+                Checking your order status...
+            </div>
+
+            <p id="error" class="error-banner" style="display: none;"></p>
+
+            <div class="actions-row">
+                <a href="/order-confirmation/0" id="viewBillButton" class="btn btn-primary">
+                    🧾 View Bill Again
+                </a>
+                <a href="/menu" id="backToMenuLink" class="btn btn-outline">
+                    ← Back to Menu
+                </a>
+            </div>
+        </section>
+
+        <footer>
+            <p>Made with ♥ at Foodie's Restaurant</p>
+            <span>FRESH FOOD · GREAT TASTE</span>
+        </footer>
+
+    </main>
+
+<script>
+const orderId = window.location.pathname.split("/").pop();
+document.getElementById("viewBillButton").href =
+    `/order-confirmation/${orderId}`;
+
+document.getElementById("orderId").textContent = orderId;
+
+async function loadOrderStatus() {
+    const errorEl = document.getElementById("error");
+
+    try {
+        const response = await fetch(`/api/orders/${orderId}`);
+
+        if (!response.ok) {
+            throw new Error("Order not found");
+        }
+
+        const data = await response.json();
+        const order = data.order;
+
+        document.getElementById("tableNumber").textContent =
+            order.table_number;
+
+        document.getElementById("total").textContent =
+            Number(order.total_amount).toFixed(2);
+
+        const payText = `${order.payment_status || "Unpaid"} (${order.payment_method || "Cash"})`;
+        document.getElementById("paymentBadge").textContent = payText;
+
+        const slug = order.restaurant_slug || "default";
+        const menuHref = slug === "default"
+            ? `/menu?table=${order.table_number}`
+            : `/r/${slug}/menu?table=${order.table_number}`;
+        document.getElementById("backToMenuLink").href = menuHref;
+        document.getElementById("brandMenuLink").href = menuHref;
+
+        const status = order.status;
+
+        const steps = ["placed", "preparing", "completed"];
+        const statusIndex = {
+            "Pending": 0,
+            "Preparing": 1,
+            "Completed": 2
+        }[status];
+
+        steps.forEach((step, index) => {
+            const element = document.getElementById(step);
+
+            element.classList.remove("active", "done");
+
+            if (statusIndex !== undefined) {
+                if (index < statusIndex) {
+                    element.classList.add("done");
+                } else if (index === statusIndex) {
+                    element.classList.add(
+                        status === "Completed" ? "done" : "active"
+                    );
+                }
+            }
+        });
+
+        const messages = {
+            "Pending": "Your order has been received! Waiting for the kitchen.",
+            "Preparing": "Your delicious food is being prepared!",
+            "Completed": "Your order is ready. Enjoy your meal!"
+        };
+
+        document.getElementById("message").textContent =
+            messages[status] || "Status: " + status;
+
+        errorEl.textContent = "";
+        errorEl.style.display = "none";
+
+    } catch (error) {
+        errorEl.textContent =
+            "Unable to load order. Please check your order ID.";
+        errorEl.style.display = "block";
+        console.error(error);
+    }
+}
+
+loadOrderStatus();
+setInterval(loadOrderStatus, 5000);
+</script>
+
+</body>
+</html>

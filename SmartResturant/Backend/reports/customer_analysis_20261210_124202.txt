@@ -1,0 +1,19 @@
+ORDER VALUE SEGMENTATION REPORT
+===============================
+
+Total Orders: 15
+Total Revenue: Rs. 5460.00
+Average Order Value: Rs. 364.00
+
+
+Budget Segment
+Orders: 3
+Revenue: Rs. 340.00
+
+Standard Segment
+Orders: 9
+Revenue: Rs. 2960.00
+
+Premium Segment
+Orders: 3
+Revenue: Rs. 2160.00

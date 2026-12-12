@@ -1,0 +1,16 @@
+Order ID,Order Value,Segment,Status,Created At
+1,640.0,Premium,Completed,2026-12-03 06:23:39
+2,400.0,Standard,Completed,2026-12-04 10:31:43
+3,400.0,Standard,Completed,2026-12-04 10:56:38
+4,520.0,Premium,Completed,2026-12-04 11:27:47
+5,400.0,Standard,Completed,2026-12-04 11:50:20
+6,240.0,Standard,Completed,2026-12-05 17:03:18
+7,240.0,Standard,Completed,2026-12-05 17:07:25
+8,1000.0,Premium,Completed,2026-12-07 18:53:02
+9,240.0,Standard,Completed,2026-12-07 18:56:56
+10,240.0,Standard,Completed,2026-12-07 19:42:37
+11,120.0,Budget,Completed,2026-12-07 19:43:22
+12,160.0,Budget,Completed,2026-12-07 19:58:08
+13,400.0,Standard,Completed,2026-12-07 20:32:42
+14,400.0,Standard,Completed,2026-12-08 10:35:19
+15,60.0,Budget,Completed,2026-12-08 10:35:43

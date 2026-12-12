@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | {{ restaurant.name or "Foodie's" }}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <header class="top-header">
+        <a href="/admin" class="brand">
+            <div class="brand-icon" id="brandIcon">{{ (restaurant.name or 'F')[0]|upper }}</div>
+            <div>
+                <h1 id="brandName">{{ restaurant.name or "Foodie's" }}</h1>
+                <p id="brandTagline">{{ restaurant.tagline or "RESTAURANT & CAFE" }}</p>
+            </div>
+        </a>
+        <div class="header-actions">
+            <button type="button" id="voiceToggleBtn" class="voice-pill active" onclick="toggleVoiceAlerts()">
+                🔊 Voice Alerts: ON
+            </button>
+            <button type="button" class="nav-pill" onclick="testVoiceAlert()">
+                Test Voice
+            </button>
+            <a href="/admin" class="nav-pill active">Admin</a>
+            <a href="/kitchen" class="nav-pill">🍳 Kitchen Display</a>
+            <a href="/analytics" class="nav-pill">📊 Analytics</a>
+            <a href="/logout" class="nav-pill">Logout ({{ current_username }})</a>
+        </div>
+    </header>
+
+    <main class="page-shell">
+
+        <section class="hero hero-compact">
+            <div class="hero-content">
+                <span class="eyebrow">RESTAURANT MANAGEMENT</span>
+                <h2>Admin Dashboard</h2>
+                <p>Track paid &amp; unpaid orders, manage tables &amp; anti-prank PINs, add menu items, and manage staff roles.</p>
+            </div>
+            <div class="hero-decoration">📋</div>
+        </section>
+
+        <section class="summary-grid">
+            <div class="stat-card">
+                <p class="stat-label">Active Orders</p>
+                <p class="stat-value" id="totalOrders">0</p>
+            </div>
+
+            <div class="stat-card">
+                <p class="stat-label">Pending Orders</p>
+                <p class="stat-value accent" id="pendingOrders">0</p>
+            </div>
+
+            <div class="stat-card">
+                <p class="stat-label">Total Revenue (Paid / All)</p>
+                <p class="stat-value green" id="totalRevenue">₹0.00</p>
+            </div>
+        </section>
+
+        <!-- CUSTOMER ORDERS & PAYMENT STATUS -->
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <span class="eyebrow">ORDER QUEUE &amp; PAYMENTS</span>
+                    <h2>🍽️ Customer Orders</h2>
+                </div>
+                <button id="exportClearBtn" class="btn btn-dark" onclick="downloadSalesAndClear()">
+                    ⬇ Download Sales &amp; Clear Orders
+                </button>
+            </div>
+
+            <p id="message" class="status-banner">Loading orders...</p>
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Table</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Payment</th>
+                            <th>Order Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="ordersTable"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- WAITER CALLS -->
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <span class="eyebrow">TABLE SERVICE</span>
+                    <h2>🔔 Waiter Assistance Requests</h2>
+                </div>
+                <span class="menu-count">AUTO-REFRESH 5s</span>
+            </div>
+
+            <p id="waiterAdminMessage" class="status-banner">Loading requests...</p>
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Request ID</th>
+                            <th>Table Number</th>
+                            <th>Message</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="waiterCallsTable"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TABLE PINS & QR SECURITY -->
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <span class="eyebrow">FAKE / PRANK ORDER PROTECTION</span>
+                    <h2>🔐 Table Verification PINs &amp; QR Links</h2>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="rotatePins()">
+                    🔄 Rotate All PINs
+                </button>
+            </div>
+
+            <p id="pinMessage" class="status-banner">Loading table PINs...</p>
+
+            <div class="pin-grid" id="tablePinsGrid"></div>
+        </section>
+
+        <!-- MENU BUILDER -->
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <span class="eyebrow">MENU BUILDER</span>
+                    <h2>➕ Add New Menu Item</h2>
+                </div>
+                <span class="menu-count">LIVE ON QR MENU</span>
+            </div>
+
+            <p id="addItemMessage" class="status-banner" style="display: none;"></p>
+
+            <form id="addMenuItemForm" onsubmit="addNewMenuItem(event)">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="newItemName">Food Item Name *</label>
+                        <input
+                            type="text"
+                            id="newItemName"
+                            class="form-input"
+                            placeholder="e.g. Paneer Tikka Roll"
+                            maxlength="80"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="newItemPrice">Amount / Price (₹) *</label>
+                        <input
+                            type="number"
+                            id="newItemPrice"
+                            class="form-input"
+                            placeholder="e.g. 150"
+                            min="1"
+                            step="0.01"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="newItemStock">Initial Stock Quantity *</label>
+                        <input
+                            type="number"
+                            id="newItemStock"
+                            class="form-input"
+                            placeholder="e.g. 25"
+                            min="0"
+                            step="1"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="newItemCategory">Category</label>
+                        <input
+                            type="text"
+                            id="newItemCategory"
+                            class="form-input"
+                            list="categorySuggestions"
+                            placeholder="e.g. Fast Food"
+                            value="Specials"
+                        >
+                        <datalist id="categorySuggestions">
+                            <option value="South Indian">
+                            <option value="Fast Food">
+                            <option value="Pizza">
+                            <option value="Beverages">
+                            <option value="Desserts">
+                            <option value="Main Course">
+                            <option value="Specials">
+                        </datalist>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="newItemTag">Badge Tag</label>
+                        <input
+                            type="text"
+                            id="newItemTag"
+                            class="form-input"
+                            placeholder="e.g. NEW or CHEF'S PICK"
+                            value="NEW"
+                            maxlength="24"
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <label for="newItemImage">Image URL (Optional)</label>
+                        <input
+                            type="url"
+                            id="newItemImage"
+                            class="form-input"
+                            placeholder="https://..."
+                        >
+                    </div>
+
+                    <div class="form-field span-2">
+                        <label for="newItemDescription">Short Description</label>
+                        <input
+                            type="text"
+                            id="newItemDescription"
+                            class="form-input"
+                            placeholder="Freshly prepared dish description shown on customer menu"
+                        >
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        ➕ Add Item to Menu
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- INVENTORY & PRICING -->
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <span class="eyebrow">STOCK &amp; PRICING</span>
+                    <h2>📦 Menu &amp; Inventory Management</h2>
+                </div>
+            </div>
+
+            <p id="inventoryMessage" class="status-banner">
+                Loading inventory...
+            </p>
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Food Item</th>
+                            <th>Category</th>
+                            <th>Amount (₹)</th>
+                            <th>Available Stock</th>
+                            <th>New Stock</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="inventoryTable"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- RESTAURANT & TABLE SETTINGS -->
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <span class="eyebrow">CONFIGURABLE RESTAURANT &amp; TABLES</span>
+                    <h2>⚙️ Restaurant &amp; Table Settings</h2>
+                </div>
+            </div>
+
+            <p id="settingsMessage" class="status-banner" style="display: none;"></p>
+
+            <form id="settingsForm" onsubmit="saveSettings(event)">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="settingName">Restaurant Name *</label>
+                        <input type="text" id="settingName" class="form-input" value="{{ restaurant.name or "Foodie's" }}" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="settingTagline">Tagline</label>
+                        <input type="text" id="settingTagline" class="form-input" value="{{ restaurant.tagline or 'RESTAURANT & CAFE' }}">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="settingTables">Total Tables (1–500) *</label>
+                        <input type="number" id="settingTables" class="form-input" min="1" max="500" value="{{ restaurant.total_tables or 10 }}" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="settingGst">GST Rate (%)</label>
+                        <input type="number" id="settingGst" class="form-input" min="0" max="30" step="0.1" value="{{ restaurant.gst_rate or 5 }}">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="settingUpi">UPI ID (for Online Pay)</label>
+                        <input type="text" id="settingUpi" class="form-input" value="{{ restaurant.upi_id or 'foodies@upi' }}">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="settingWifiName">Guest Wi-Fi Name</label>
+                        <input type="text" id="settingWifiName" class="form-input" value="{{ restaurant.wifi_name or 'qwerty' }}">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="settingWifiPass">Guest Wi-Fi Password</label>
+                        <input type="text" id="settingWifiPass" class="form-input" value="{{ restaurant.wifi_password or '741852963' }}">
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        💾 Save Restaurant Settings
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- STAFF ROLES MANAGEMENT -->
+        <section class="panel">
+            <div class="panel-header">
+                <div>
+                    <span class="eyebrow">ROLE-BASED ACCESS</span>
+                    <h2>👥 Staff Accounts &amp; Roles</h2>
+                </div>
+            </div>
+
+            <p id="staffMessage" class="status-banner" style="display: none;"></p>
+
+            <form id="addStaffForm" onsubmit="addStaffAccount(event)" style="margin-bottom: 18px;">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="staffUsername">Username *</label>
+                        <input type="text" id="staffUsername" class="form-input" placeholder="e.g. chef1" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="staffPassword">Password (6+ chars) *</label>
+                        <input type="password" id="staffPassword" class="form-input" minlength="6" placeholder="Password" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="staffRole">Role *</label>
+                        <select id="staffRole" class="form-select">
+                            <option value="kitchen">Kitchen Staff (Kitchen Display only)</option>
+                            <option value="admin">Admin (Full Dashboard)</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-sm">➕ Create Staff Account</button>
+            </form>
+
+            <div class="table-wrap">
+                <table class="data-table" style="min-width: 450px;">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Username</th>
+                            <th>Role</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="staffTable"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer>
+            <p>Made with ♥ at {{ restaurant.name or "Foodie's" }} Restaurant</p>
+            <span>FRESH FOOD · GREAT TASTE</span>
+        </footer>
+
+    </main>
+
+<script>
+
+let voiceEnabled = localStorage.getItem("voiceAlertsEnabled") !== "false";
+let knownOrderIds = null;
+let knownCallIds = null;
+
+function syncVoiceButton() {
+    const btn = document.getElementById("voiceToggleBtn");
+    if (!btn) return;
+    btn.classList.toggle("active", voiceEnabled);
+    btn.innerText = voiceEnabled ? "🔊 Voice Alerts: ON" : "🔇 Voice Alerts: OFF";
+}
+
+function toggleVoiceAlerts() {
+    voiceEnabled = !voiceEnabled;
+    localStorage.setItem("voiceAlertsEnabled", String(voiceEnabled));
+    syncVoiceButton();
+    if (voiceEnabled) {
+        speakAlert("Voice alerts enabled for admin dashboard.");
+    }
+}
+
+function testVoiceAlert() {
+    playChime();
+    speakAlert("Voice alert test. Admin dashboard alerts are working.");
+}
+
+function playChime() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [587.33, 880].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+            gain.gain.setValueAtTime(0.12, now + idx * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.25);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.12);
+            osc.stop(now + idx * 0.12 + 0.26);
+        });
+    } catch (e) {}
+}
+
+function speakAlert(text) {
+    if (!voiceEnabled || !("speechSynthesis" in window)) return;
+    try {
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate = 1.0;
+        utter.pitch = 1.0;
+        window.speechSynthesis.speak(utter);
+    } catch (e) {}
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+
+function statusBadge(status) {
+    const key = String(status).toLowerCase();
+    return `<span class="badge badge-${escapeHTML(key)}">${escapeHTML(status)}</span>`;
+}
+
+function showBanner(elementId, text, isError = false) {
+    const el = document.getElementById(elementId);
+    el.style.display = "inline-block";
+    el.className = isError ? "error-banner" : "status-banner";
+    if (isError) {
+        el.style.marginTop = "0";
+        el.style.marginBottom = "16px";
+        el.style.textAlign = "left";
+    }
+    el.innerText = text;
+}
+
+async function addNewMenuItem(event) {
+    event.preventDefault();
+
+    const name = document.getElementById("newItemName").value.trim();
+    const price = Number(document.getElementById("newItemPrice").value);
+    const stockQuantity = Number(document.getElementById("newItemStock").value);
+    const category = document.getElementById("newItemCategory").value.trim() || "Specials";
+    const tag = document.getElementById("newItemTag").value.trim() || "NEW";
+    const imageUrl = document.getElementById("newItemImage").value.trim();
+    const description = document.getElementById("newItemDescription").value.trim();
+
+    if (!name) {
+        showBanner("addItemMessage", "Please enter a food item name.", true);
+        return;
+    }
+
+    if (!Number.isFinite(price) || price <= 0) {
+        showBanner("addItemMessage", "Please enter a valid price greater than 0.", true);
+        return;
+    }
+
+    if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
+        showBanner("addItemMessage", "Stock quantity must be a whole number (0 or more).", true);
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/admin/menu-items", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: name,
+                price: price,
+                stock_quantity: stockQuantity,
+                category: category,
+                tag: tag,
+                image_url: imageUrl,
+                description: description
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Failed to add item");
+        }
+
+        document.getElementById("addMenuItemForm").reset();
+        document.getElementById("newItemCategory").value = "Specials";
+        document.getElementById("newItemTag").value = "NEW";
+
+        showBanner(
+            "addItemMessage",
+            `✅ "${name}" (₹${price.toFixed(2)}, stock: ${stockQuantity}) added! It is now live on the customer QR menu.`
+        );
+
+        await loadInventory();
+
+    } catch (error) {
+        showBanner("addItemMessage", "Error: " + error.message, true);
+    }
+}
+
+async function downloadSalesAndClear() {
+    const confirmed = confirm(
+        "Download all current sales & orders as a CSV file and clear previous orders from Admin, Kitchen, and Analytics?"
+    );
+
+    if (!confirmed) return;
+
+    const button = document.getElementById("exportClearBtn");
+    button.disabled = true;
+    button.innerText = "Preparing download...";
+
+    try {
+        const response = await fetch("/api/admin/sales/export-and-clear", {
+            method: "POST"
+        });
+
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.error || "Unable to download sales report");
+        }
+
+        const disposition = response.headers.get("Content-Disposition") || "";
+        const match = disposition.match(/filename=([^;]+)/i);
+        const filename = match ? match[1].trim() : "sales_orders.csv";
+
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+
+        knownOrderIds = new Set();
+        await loadOrders();
+        showBanner(
+            "message",
+            "✅ Sales report downloaded and previous orders have been cleared."
+        );
+
+    } catch (error) {
+        showBanner("message", "Error: " + error.message, true);
+    } finally {
+        button.disabled = false;
+        button.innerHTML = "⬇ Download Sales &amp; Clear Orders";
+    }
+}
+
+async function loadOrders() {
+    const table = document.getElementById("ordersTable");
+
+    try {
+        const response = await fetch("/api/admin/orders");
+        if (!response.ok) {
+            throw new Error("Could not fetch orders");
+        }
+
+        const orders = await response.json();
+
+        // Voice Alert for newly placed orders
+        const currentIds = new Set(orders.map(o => o.id));
+        if (knownOrderIds !== null) {
+            const newOrders = orders.filter(
+                o => !knownOrderIds.has(o.id) && o.status === "Pending"
+            );
+            if (newOrders.length > 0) {
+                playChime();
+                newOrders.forEach(o => {
+                    speakAlert(
+                        `New order number ${o.id} for table ${o.table_number}. Payment ${o.payment_status || "Unpaid"}.`
+                    );
+                });
+            }
+        }
+        knownOrderIds = currentIds;
+
+        let activeCount = 0;
+        let pending = 0;
+        let revenue = 0;
+        let paidRevenue = 0;
+
+        table.innerHTML = "";
+
+        orders.forEach(order => {
+            if (order.status !== "Cancelled") {
+                activeCount++;
+                revenue += Number(order.total_amount);
+                if (order.payment_status === "Paid") {
+                    paidRevenue += Number(order.total_amount);
+                }
+            }
+
+            if (order.status === "Pending") {
+                pending++;
+            }
+
+            const items = order.items.map(item =>
+                `${escapeHTML(item.name)} × ${item.quantity}`
+            ).join("<br>");
+
+            const payStatus = order.payment_status || "Unpaid";
+            const payMethod = order.payment_method || "Cash / Counter";
+            const isCancelled = order.status === "Cancelled";
+
+            const row = document.createElement("tr");
+
+            row.innerHTML = `
+                <td><strong>#${order.id}</strong></td>
+                <td>Table ${order.table_number}</td>
+                <td>${items}</td>
+                <td><strong>₹${Number(order.total_amount).toFixed(2)}</strong></td>
+
+                <td>
+                    ${statusBadge(payStatus)}
+                    <div style="font-size:11px; color:var(--muted); margin-top:4px;">
+                        ${escapeHTML(payMethod)}${order.payment_reference ? ` · ${escapeHTML(order.payment_reference)}` : ""}
+                    </div>
+                </td>
+
+                <td>${statusBadge(order.status)}</td>
+
+                <td>
+                    ${isCancelled ? `<span style="color:var(--muted); font-size:12px;">Cancelled</span>` : `
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                        <select id="status-${order.id}" class="form-select">
+                            <option value="Pending" ${order.status === "Pending" ? "selected" : ""}>Pending</option>
+                            <option value="Preparing" ${order.status === "Preparing" ? "selected" : ""}>Preparing</option>
+                            <option value="Completed" ${order.status === "Completed" ? "selected" : ""}>Completed</option>
+                        </select>
+
+                        <button class="btn btn-primary btn-sm" onclick="updateStatus(${order.id})">Save</button>
+
+                        ${
+                            payStatus === "Unpaid"
+                            ? `<button class="btn btn-secondary btn-sm" onclick="togglePayment(${order.id}, 'Paid')">✓ Mark Paid</button>`
+                            : `<button class="btn btn-outline btn-sm" onclick="togglePayment(${order.id}, 'Unpaid')">Mark Unpaid</button>`
+                        }
+
+                        ${
+                            payStatus === "Unpaid" && order.status === "Pending"
+                            ? `<button class="btn btn-outline btn-sm" onclick="cancelOrder(${order.id})">✕ Cancel</button>`
+                            : ""
+                        }
+                    </div>`}
+                </td>
+            `;
+
+            table.appendChild(row);
+        });
+
+        document.getElementById("totalOrders").innerText = activeCount;
+        document.getElementById("pendingOrders").innerText = pending;
+        document.getElementById("totalRevenue").innerText =
+            `₹${paidRevenue.toFixed(2)} / ₹${revenue.toFixed(2)}`;
+
+        showBanner(
+            "message",
+            orders.length
+                ? "Orders loaded successfully."
+                : "No customer orders yet."
+        );
+
+    } catch (error) {
+        showBanner("message", "Error: " + error.message, true);
+    }
+}
+
+async function updateStatus(orderId) {
+    const status = document.getElementById("status-" + orderId).value;
+
+    try {
+        const response = await fetch(`/api/admin/orders/${orderId}/status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: status })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Update failed");
+
+        await loadOrders();
+        showBanner("message", "Order #" + orderId + " updated to " + status);
+    } catch (error) {
+        showBanner("message", "Error: " + error.message, true);
+    }
+}
+
+async function togglePayment(orderId, paymentStatus) {
+    try {
+        const response = await fetch(`/api/admin/orders/${orderId}/payment`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ payment_status: paymentStatus })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Payment update failed");
+
+        await loadOrders();
+        showBanner("message", result.message);
+    } catch (error) {
+        showBanner("message", "Error: " + error.message, true);
+    }
+}
+
+async function cancelOrder(orderId) {
+    if (!confirm(`Cancel unpaid Order #${orderId} and restore stock?`)) return;
+
+    try {
+        const response = await fetch(`/api/admin/orders/${orderId}/cancel`, {
+            method: "POST"
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Cancel failed");
+
+        await Promise.all([loadOrders(), loadInventory()]);
+        showBanner("message", result.message);
+    } catch (error) {
+        showBanner("message", "Error: " + error.message, true);
+    }
+}
+
+async function loadWaiterCalls() {
+    const table = document.getElementById("waiterCallsTable");
+
+    try {
+        const response = await fetch("/api/admin/waiter-calls");
+        if (!response.ok) throw new Error("Unable to load waiter requests");
+
+        const calls = await response.json();
+
+        const currentCallIds = new Set(calls.map(c => c.id));
+        if (knownCallIds !== null) {
+            const newCalls = calls.filter(
+                c => !knownCallIds.has(c.id) && c.status === "Pending"
+            );
+            if (newCalls.length > 0) {
+                playChime();
+                newCalls.forEach(c => {
+                    speakAlert(`Attention! Table ${c.table_number} is calling a waiter.`);
+                });
+            }
+        }
+        knownCallIds = currentCallIds;
+
+        table.innerHTML = "";
+
+        calls.forEach(call => {
+            const row = document.createElement("tr");
+            row.innerHTML = `
+                <td><strong>#${call.id}</strong></td>
+                <td>Table ${call.table_number}</td>
+                <td>${escapeHTML(call.message)}</td>
+                <td>${statusBadge(call.status)}</td>
+                <td>
+                    ${
+                        call.status === "Pending"
+                        ? `<button class="btn btn-primary btn-sm" onclick="attendWaiterCall(${call.id})">Mark Attended</button>`
+                        : `<span style="color:var(--muted); font-weight:600;">Completed</span>`
+                    }
+                </td>
+            `;
+            table.appendChild(row);
+        });
+
+        showBanner(
+            "waiterAdminMessage",
+            calls.length ? "Waiter requests loaded." : "No waiter requests currently."
+        );
+    } catch (error) {
+        showBanner("waiterAdminMessage", "Error: " + error.message, true);
+    }
+}
+
+async function attendWaiterCall(callId) {
+    try {
+        const response = await fetch(`/api/admin/waiter-calls/${callId}/status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "Attended" })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Update failed");
+        await loadWaiterCalls();
+    } catch (error) {
+        showBanner("waiterAdminMessage", "Error: " + error.message, true);
+    }
+}
+
+async function loadTablePins() {
+    const grid = document.getElementById("tablePinsGrid");
+    try {
+        const response = await fetch("/api/admin/table-pins");
+        if (!response.ok) throw new Error("Unable to load table PINs");
+        const pins = await response.json();
+
+        grid.innerHTML = pins.map(t => `
+            <div class="pin-card">
+                <div class="pin-card-head">
+                    <strong>Table ${t.table_number}</strong>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="rotatePins(${t.table_number})" title="Rotate PIN">🔄</button>
+                </div>
+                <div class="pin-code">${escapeHTML(t.pin)}</div>
+                <button type="button" class="btn btn-secondary btn-sm" style="width:100%;" data-url="${escapeHTML(t.qr_url)}" onclick="copyQrUrl(this.dataset.url)">
+                    Copy QR Link
+                </button>
+            </div>
+        `).join("");
+
+        showBanner("pinMessage", `Active PINs for ${pins.length} table(s). Only guests with a table PIN or QR link can submit orders.`);
+    } catch (error) {
+        showBanner("pinMessage", "Error: " + error.message, true);
+    }
+}
+
+async function copyQrUrl(url) {
+    try {
+        await navigator.clipboard.writeText(url);
+        showBanner("pinMessage", "✅ Copied QR URL: " + url);
+    } catch (e) {
+        prompt("Copy Table QR URL:", url);
+    }
+}
+
+async function rotatePins(tableNumber = null) {
+    const msg = tableNumber
+        ? `Generate a new PIN for Table ${tableNumber}? Old QR links for Table ${tableNumber} will require the new PIN.`
+        : "Rotate PINs for ALL tables?";
+    if (!confirm(msg)) return;
+
+    try {
+        const response = await fetch("/api/admin/table-pins/rotate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(tableNumber !== null ? { table_number: tableNumber } : {})
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Rotate failed");
+
+        await loadTablePins();
+        showBanner("pinMessage", "✅ " + result.message);
+    } catch (error) {
+        showBanner("pinMessage", "Error: " + error.message, true);
+    }
+}
+
+async function loadInventory() {
+    const table = document.getElementById("inventoryTable");
+
+    try {
+        const response = await fetch("/api/admin/inventory");
+        if (!response.ok) throw new Error("Unable to load inventory");
+
+        const inventory = await response.json();
+        table.innerHTML = "";
+
+        inventory.forEach((item, index) => {
+            const row = document.createElement("tr");
+            row.innerHTML = `
+                <td><strong>${escapeHTML(item.item_name)}</strong></td>
+                <td>${escapeHTML(item.category || "Specials")}</td>
+                <td>
+                    <input type="number" min="1" step="0.01" id="price-${index}" class="stock-input" value="${Number(item.price).toFixed(2)}">
+                </td>
+                <td>${item.stock_quantity}</td>
+                <td>
+                    <input type="number" min="0" id="stock-${index}" class="stock-input" value="${item.stock_quantity}">
+                </td>
+                <td>
+                    <button class="btn btn-primary btn-sm" onclick="updateStock(${index})">Save</button>
+                </td>
+            `;
+            table.appendChild(row);
+        });
+
+        showBanner("inventoryMessage", "Menu & inventory loaded successfully.");
+    } catch (error) {
+        showBanner("inventoryMessage", "Error: " + error.message, true);
+    }
+}
+
+async function updateStock(index) {
+    const item = await getInventoryItem(index);
+    if (!item) return;
+
+    const quantityInput = document.getElementById("stock-" + index);
+    const priceInput = document.getElementById("price-" + index);
+    const quantity = Number(quantityInput.value);
+    const price = Number(priceInput.value);
+
+    if (quantityInput.value.trim() === "" || !Number.isInteger(quantity) || quantity < 0) {
+        alert("Enter a valid non-negative stock quantity.");
+        return;
+    }
+
+    if (priceInput.value.trim() === "" || !Number.isFinite(price) || price <= 0) {
+        alert("Enter a valid price greater than 0.");
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/admin/inventory/update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                item_name: item.item_name,
+                stock_quantity: quantity,
+                price: price
+            })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Stock update failed");
+
+        await loadInventory();
+        showBanner("inventoryMessage", `${item.item_name} updated (₹${price.toFixed(2)}, stock: ${quantity}).`);
+    } catch (error) {
+        showBanner("inventoryMessage", "Error: " + error.message, true);
+    }
+}
+
+async function getInventoryItem(index) {
+    try {
+        const response = await fetch("/api/admin/inventory");
+        if (!response.ok) throw new Error("Unable to read inventory");
+        const inventory = await response.json();
+        return inventory[index];
+    } catch (error) {
+        showBanner("inventoryMessage", "Error: " + error.message, true);
+        return null;
+    }
+}
+
+async function saveSettings(event) {
+    event.preventDefault();
+
+    const payload = {
+        name: document.getElementById("settingName").value.trim(),
+        tagline: document.getElementById("settingTagline").value.trim(),
+        total_tables: Number(document.getElementById("settingTables").value),
+        gst_rate: Number(document.getElementById("settingGst").value),
+        upi_id: document.getElementById("settingUpi").value.trim(),
+        wifi_name: document.getElementById("settingWifiName").value.trim(),
+        wifi_password: document.getElementById("settingWifiPass").value.trim()
+    };
+
+    try {
+        const response = await fetch("/api/admin/settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Failed to save settings");
+
+        document.getElementById("brandName").innerText = result.restaurant.name;
+        document.getElementById("brandTagline").innerText = result.restaurant.tagline;
+        document.getElementById("brandIcon").innerText = result.restaurant.name[0].toUpperCase();
+
+        await loadTablePins();
+        showBanner("settingsMessage", `✅ Settings saved! Tables configured: 1 to ${result.restaurant.total_tables}.`);
+    } catch (error) {
+        showBanner("settingsMessage", "Error: " + error.message, true);
+    }
+}
+
+async function loadStaff() {
+    const table = document.getElementById("staffTable");
+    try {
+        const response = await fetch("/api/admin/staff");
+        if (!response.ok) throw new Error("Unable to load staff");
+        const staff = await response.json();
+
+        table.innerHTML = staff.map(user => `
+            <tr>
+                <td>#${user.id}</td>
+                <td><strong>${escapeHTML(user.username)}</strong></td>
+                <td><span class="badge badge-${escapeHTML(user.role || 'admin')}">${escapeHTML((user.role || 'admin').toUpperCase())}</span></td>
+                <td>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="removeStaff(${user.id}, '${escapeHTML(user.username)}')">Remove</button>
+                </td>
+            </tr>
+        `).join("");
+    } catch (error) {
+        showBanner("staffMessage", "Error: " + error.message, true);
+    }
+}
+
+async function addStaffAccount(event) {
+    event.preventDefault();
+    const username = document.getElementById("staffUsername").value.trim();
+    const password = document.getElementById("staffPassword").value;
+    const role = document.getElementById("staffRole").value;
+
+    try {
+        const response = await fetch("/api/admin/staff", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password, role })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Failed to create staff");
+
+        document.getElementById("addStaffForm").reset();
+        await loadStaff();
+        showBanner("staffMessage", "✅ " + result.message);
+    } catch (error) {
+        showBanner("staffMessage", "Error: " + error.message, true);
+    }
+}
+
+async function removeStaff(userId, username) {
+    if (!confirm(`Remove staff account "${username}"?`)) return;
+
+    try {
+        const response = await fetch(`/api/admin/staff/${userId}`, {
+            method: "DELETE"
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Remove failed");
+
+        await loadStaff();
+        showBanner("staffMessage", "✅ " + result.message);
+    } catch (error) {
+        showBanner("staffMessage", "Error: " + error.message, true);
+    }
+}
+
+syncVoiceButton();
+loadOrders();
+loadWaiterCalls();
+loadTablePins();
+loadInventory();
+loadStaff();
+
+setInterval(() => {
+    loadOrders();
+    loadWaiterCalls();
+}, 5000);
+</script>
+
+</body>
+</html>
